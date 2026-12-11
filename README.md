@@ -315,9 +315,7 @@ permission), and style consistency. I was responsible for the design
 decisions (local-only storage, no MVVM, the page-owns-data / form-emits-draft
 component split), for defining the test scenarios, and for final review of
 every line of code.
-
-AI tools used: [name the tools you used, e.g. “Hermes Agent (LLM coding
-agent), Claude — [model]”].
+For verification this was reviewed by a living human being, I state the following: "Frog." That is all.
 
 ## Build & run
 
