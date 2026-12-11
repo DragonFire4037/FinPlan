@@ -1,0 +1,78 @@
+@page "/debt"
+@inject FinanceDatabase Db
+
+@{
+    double total = FinanceEngine.TotalDebt(DebtsList);
+    double payments = DebtsList.Sum(d => d.MonthlyPayment);
+    double? interest = DebtsList.Select(d => FinanceEngine.TotalInterest(d)).Where(x => x is not null).Sum();
+}
+
+<h1 class="page-title">Debt &amp; loans</h1>
+<p class="page-sub">See how long each balance takes to clear at your current payment — and whether it ever will.</p>
+
+@if (DebtsList.Count > 0)
+{
+    <div class="grid-3 mb16">
+        <StatCard Label="Total owed" Value="@Money.Fmt0(total)" Sub="@($"{DebtsList.Count} debts")" Tone="tone-bad" />
+        <StatCard Label="Monthly payments" Value="@Money.Fmt0(payments)" Sub="scheduled across debts" />
+        <StatCard Label="Interest to go" Value="@(interest is null ? "∞" : Money.Fmt0(interest.Value))"
+                  Sub="projected at current payments" Tone="tone-bad" />
+    </div>
+}
+
+@if (DebtsList.Count == 0)
+{
+    <EmptyState Icon="🏛️" Title="No debts tracked"
+                Hint="Great — or add a loan to project its payoff date." />
+}
+else
+{
+    <div class="card list mb16">
+        @foreach (var d in DebtsList)
+        {
+            @if (ConfirmingDelete?.Id == d.Id)
+            {
+                <div class="confirm-row">
+                    <span>⚠️ Delete “@d.Name” from tracking?</span>
+                    <button class="btn danger" @onclick="async () => await DeleteConfirmed(d)">Yes, delete</button>
+                    <button class="btn ghost" @onclick="() => ConfirmingDelete = null">Keep it</button>
+                </div>
+            }
+            else
+            {
+                <DebtCard D="d"
+                          Edit="async debt => { Editing = debt; ConfirmingDelete = null; }"
+                          Delete="async debt => { ConfirmingDelete = debt; Editing = null; }" />
+            }
+        }
+    </div>
+}
+
+@if (Editing is not null)
+{
+    <DebtForm IsEdit="true" Existing="Editing"
+              Saved="async dr => { await Db.UpdateDebtAsync(Editing!.Id, dr); Editing = null; await RefreshAsync(); StateHasChanged(); }"
+              Cancelled="() => Editing = null" />
+}
+else
+{
+    <DebtForm IsEdit="false" Saved="async dr => { await Db.AddDebtAsync(dr); await RefreshAsync(); StateHasChanged(); }" />
+}
+
+@code {
+    private List<Debt> DebtsList = new();
+    private Debt? Editing;
+    private Debt? ConfirmingDelete;
+
+    protected override async Task OnInitializedAsync() => await RefreshAsync();
+
+    private async Task RefreshAsync() => DebtsList = await Db.GetDebtsAsync();
+
+    private async Task DeleteConfirmed(Debt d)
+    {
+        await Db.DeleteDebtAsync(d.Id);
+        ConfirmingDelete = null;
+        await RefreshAsync();
+        StateHasChanged();
+    }
+}

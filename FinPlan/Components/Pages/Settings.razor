@@ -1,0 +1,51 @@
+@page "/settings"
+@inject FinanceDatabase Db
+
+<h1 class="page-title">Settings</h1>
+<p class="page-sub">Local data only — FinPlan stores everything on this device and never connects to any bank or payment service.</p>
+
+<IncomeForm />
+
+<div class="card mt16">
+    <h2>Data</h2>
+    <p class="muted small">
+        Everything FinPlan stores (settings, budgets, spending, receipts, assets, subscriptions, debts)
+        lives in a private SQLite file in the app's storage. There is <strong>no cloud, no accounts, and no fund movement</strong>.
+    </p>
+    <div class="row wrap">
+        <button class="btn" @onclick="LoadSampleDataAsync">📚 Load sample data</button>
+        <button class="btn danger" @onclick="ResetAllAsync">Yes — erase everything</button>
+        <span class="small muted">@Count records currently stored.</span>
+    </div>
+</div>
+
+<div class="card mt16">
+    <h2>About the device feature</h2>
+    <p class="muted small">
+        FinPlan uses the device camera (or your photo gallery as a fallback) to attach receipt photos to
+        spending entries. Photos are stored locally alongside the SQLite database and are never uploaded.
+    </p>
+</div>
+
+@code {
+    private int Count = 0;
+
+    private void LoadSampleDataAsync() => DoSample();
+
+    private async Task ResetAllAsync()
+    {
+        await Db.ResetAllAsync();
+        StateHasChanged();
+    }
+
+    private async Task DoSample()
+    {
+        int before = await Db.GetTotalRecordCountAsync();
+        Console.WriteLine($"Before: {before} records");
+        await Db.LoadSampleDataAsync();
+        int count = await Db.GetTotalRecordCountAsync();
+        Count = count;
+        StateHasChanged();
+        Console.WriteLine($"After: {count} records (total across all tables)");
+    }
+}

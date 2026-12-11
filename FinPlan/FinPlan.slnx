@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="FinPlan.csproj" />
+  <Project Path="../FinPlan.Tests/FinPlan.Tests.csproj" />
+</Solution>

@@ -1,0 +1,14 @@
+@using System.Globalization
+@{
+    double clamped = Math.Clamp(Pct, 0, 100);
+    string state = State ?? (Pct > 100 ? "bad" : (Pct >= 85 ? "warn" : ""));
+}
+<div class="bar" title="@(clamped.ToString("0", CultureInfo.InvariantCulture))% used">
+    <i class="@state" style="width:@clamped.ToString("0", CultureInfo.InvariantCulture)%"></i>
+</div>
+
+@code {
+    [Parameter] public double Pct { get; set; }
+    /// <summary>Forced color state: ok (default accent), warn, bad. Auto-derived from Pct when null.</summary>
+    [Parameter] public string? State { get; set; }
+}

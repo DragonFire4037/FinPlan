@@ -1,0 +1,53 @@
+<div class="card mt16">
+    <h2>Monthly income</h2>
+    <p class="muted small">FinPlan uses your expected take-home income to compute cash flow and your savings rate. It never accesses a bank account.</p>
+    <div class="form-grid">
+        <div>
+            <label>Monthly income</label>
+            <input type="number" step="0.01" min="0" placeholder="0.00" value="@IncomeText" @onchange="OnIncome" />
+        </div>
+        <div>
+            <label>Savings goal (%)</label>
+            <input type="number" step="1" min="0" max="100" placeholder="20" value="@GoalText" @onchange="OnGoal" />
+        </div>
+    </div>
+    @if (Error is not null) { <div class="form-error">@Error</div> }
+    @if (Saved) { <div class="form-ok">Saved ✓</div> }
+    <div class="form-actions">
+        <button class="btn primary" @onclick="Submit">Save income</button>
+    </div>
+</div>
+
+@code {
+    [Parameter] public EventCallback<AppSettings> SavedCallback { get; set; }
+
+    private string IncomeText = "";
+    private string GoalText = "20";
+    private string? Error;
+    private bool Saved;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var s = await Db.GetSettingsAsync();
+        IncomeText = s.MonthlyIncome > 0 ? s.MonthlyIncome.ToString("0.00") : "";
+        GoalText = s.SavingsGoalPct.ToString("0");
+    }
+
+    [Inject] private FinanceDatabase Db { get; set; } = default!;
+
+    private void OnIncome(ChangeEventArgs e) => IncomeText = e.Value?.ToString() ?? "";
+    private void OnGoal(ChangeEventArgs e) => GoalText = e.Value?.ToString() ?? "";
+
+    private async Task Submit()
+    {
+        Error = null;
+        double? income = Money.Parse(IncomeText);
+        if (income is null or < 0) { Error = "Income must be zero or more."; return; }
+        double goal = Money.Parse(GoalText) ?? 20;
+        if (goal is < 0 or > 100) { Error = "Goal must be between 0 and 100%."; return; }
+        var settings = new AppSettings { MonthlyIncome = income.Value, SavingsGoalPct = goal };
+        await Db.SaveSettingsAsync(settings);
+        Saved = true;
+        await SavedCallback.InvokeAsync(settings);
+    }
+}

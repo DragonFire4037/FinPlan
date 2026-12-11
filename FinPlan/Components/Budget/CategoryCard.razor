@@ -1,0 +1,29 @@
+@{
+    double left = FinanceEngine.BudgetLeft(Cat, Spent);
+    double pct = Cat.MonthlyBudget > 0 ? Spent / Cat.MonthlyBudget * 100.0 : (Spent > 0 ? 101 : 0);
+}
+<div class="row item">
+    <div class="avatar">🏷️</div>
+    <div class="grow">
+        <div class="row between wrap">
+            <strong>@Cat.Name</strong>
+            <span class="muted small">
+                @Money.Fmt(Spent) of @Money.Fmt0(Cat.MonthlyBudget)
+            </span>
+        </div>
+        <div class="bar mt8"><i class="@(left < 0 ? "bad" : (pct >= 85 ? "warn" : ""))"
+            style="width:@Math.Clamp(pct, 0, 100).ToString("0")%"></i></div>
+        <div class="small muted mt4">
+            @(left >= 0 ? $"{Money.Fmt0(left)} left this month" : $"{Money.Fmt0(-left)} over budget")
+        </div>
+    </div>
+    <button class="btn ghost" @onclick="Edit" title="Edit category">✏️</button>
+    <button class="btn ghost" @onclick="Delete" title="Delete category">🗑️</button>
+</div>
+
+@code {
+    [Parameter] public Category Cat { get; set; } = default!;
+    [Parameter] public double Spent { get; set; }
+    [Parameter] public EventCallback Edit { get; set; }
+    [Parameter] public EventCallback Delete { get; set; }
+}

@@ -1,0 +1,78 @@
+@page "/subscriptions"
+@inject FinanceDatabase Db
+
+@{
+    double monthly = FinanceEngine.SubscriptionsMonthly(Subs);
+    int dueSoon = Subs.Count(s => s.Active && FinanceEngine.DaysUntil(s.NextPayment) is int d && d <= 7);
+}
+
+<h1 class="page-title">Subscriptions</h1>
+<p class="page-sub">Recurring costs, kept honest — pause the ones you don't use.</p>
+
+@if (Subs.Count > 0)
+{
+    <div class="grid-2 mb16">
+        <StatCard Label="Monthly-equivalent" Value="@Money.Fmt(monthly)"
+                  Sub="yearly costs spread over 12 months" Tone="tone-accent" />
+        <StatCard Label="Charging within 7 days" Value="@dueSoon.ToString()" Sub="active subscriptions" />
+    </div>
+}
+
+@if (Subs.Count == 0)
+{
+    <EmptyState Icon="🔁" Title="No subscriptions tracked"
+                Hint="Add streaming, storage, memberships… so they can't creep up on you." />
+}
+else
+{
+    <div class="card list mb16">
+        @foreach (var s in Subs)
+        {
+            @if (ConfirmingDelete?.Id == s.Id)
+            {
+                <div class="confirm-row">
+                    <span>⚠️ Delete “@s.Name”?</span>
+                    <button class="btn danger" @onclick="async () => await DeleteConfirmed(s)">Yes, delete</button>
+                    <button class="btn ghost" @onclick="() => ConfirmingDelete = null">Keep it</button>
+                </div>
+            }
+            else
+            {
+                <SubscriptionCard S="s"
+                                  Edit="() => Editing = s"
+                                  Toggle="async () => { await Db.ToggleSubscriptionAsync(s.Id, !s.Active); await RefreshAsync(); StateHasChanged(); }"
+                                  Delete="() => ConfirmingDelete = s" />
+            }
+        }
+    </div>
+}
+
+@if (Editing is not null)
+{
+    <SubscriptionForm IsEdit="true" Existing="Editing"
+                      Saved="async d => { await Db.UpdateSubscriptionAsync(Editing!.Id, d); Editing = null; await RefreshAsync(); StateHasChanged(); }"
+                      Cancelled="() => Editing = null" />
+}
+else
+{
+    <SubscriptionForm IsEdit="false"
+                      Saved="async d => { await Db.AddSubscriptionAsync(d); await RefreshAsync(); StateHasChanged(); }" />
+}
+
+@code {
+    private List<Subscription> Subs = new();
+    private Subscription? Editing;
+    private Subscription? ConfirmingDelete;
+
+    protected override async Task OnInitializedAsync() => await RefreshAsync();
+
+    private async Task RefreshAsync() => Subs = await Db.GetSubscriptionsAsync();
+
+    private async Task DeleteConfirmed(Subscription s)
+    {
+        await Db.DeleteSubscriptionAsync(s.Id);
+        ConfirmingDelete = null;
+        await RefreshAsync();
+        StateHasChanged();
+    }
+}

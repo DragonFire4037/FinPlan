@@ -1,0 +1,165 @@
+@page "/"
+@inject FinanceDatabase Db
+
+@{
+    double monthSpent = txs.Sum(t => t.Amount);
+    double outflow = FinanceEngine.MonthlyOutflow(subs, debts);
+    double? rate = FinanceEngine.SavingsRate(settings.MonthlyIncome, monthSpent + outflow);
+    double interest12mo = assets.Sum(a => FinanceEngine.ProjectBalance(a, 12) - a.Balance);
+    var upcoming = subs.Where(s => s.Active && FinanceEngine.DaysUntil(s.NextPayment) is int d && d <= 30)
+                       .OrderBy(s => FinanceEngine.DaysUntil(s.NextPayment)).ToList();
+    var recent = txs.OrderByDescending(t => t.TxDate).Take(6).ToList();
+}
+
+<h1 class="page-title">Dashboard</h1>
+<p class="page-sub">Your whole month at a glance — @DateTime.Today.ToString("MMMM yyyy")</p>
+
+@if (settings.MonthlyIncome <= 0)
+{
+    <div class="card cta">
+        <strong>💡 Set up your monthly income first</strong>
+        <p class="muted small">Cash flow and savings rate are calculated from it. Nothing is shared with anyone.</p>
+        <a class="btn primary" href="settings">Go to Settings</a>
+    </div>
+}
+
+<div class="grid-4 mt16">
+    <StatCard Label="Net worth" Value="@Money.Fmt0(FinanceEngine.NetWorth(assets, debts))"
+              Sub="@($"{Money.Fmt0(FinanceEngine.TotalAssets(assets))} assets − {Money.Fmt0(FinanceEngine.TotalDebt(debts))} debt")"
+              Tone="tone-accent" />
+    <StatCard Label="Income" Value="@Money.Fmt0(settings.MonthlyIncome)" Sub="monthly (your entry)" />
+    <StatCard Label="Outflow" Value="@Money.Fmt0(outflow)"
+              Sub="@($"{Money.Fmt0(FinanceEngine.SubscriptionsMonthly(subs))} subscriptions + {Money.Fmt0(debts.Sum(d => d.MonthlyPayment))} debt payments")" />
+    <StatCard Label="Spent so far" Value="@Money.Fmt0(monthSpent)" Sub="recorded this month" />
+</div>
+
+<div class="grid-3 mt16">
+    <StatCard Label="Savings rate"
+              Value="@(rate is null ? "—" : $"{rate.Value.ToString("0")}%")"
+              Sub="@(settings.SavingsGoalPct > 0 ? $"goal {settings.SavingsGoalPct.ToString("0")}%" : "no goal set")"
+              Tone="@(rate is null ? null : (rate.Value >= settings.SavingsGoalPct ? "tone-good" : "tone-bad"))" />
+    <StatCard Label="Interest earned" Value="@Money.Fmt(FinanceEngine.MonthlyInterest(assets))"
+              Sub="next month, on tracked assets" Tone="tone-good" />
+    <StatCard Label="12-month growth" Value="@("+" + Money.Fmt0(interest12mo))"
+              Sub="interest + contributions projected" Tone="tone-accent" />
+</div>
+
+<div class="grid-2 mt16">
+    <div class="card">
+        <h2>Budget usage this month</h2>
+        @if (cats.Count == 0)
+        {
+            <EmptyState Icon="🏷️" Title="No categories yet" Hint="Add budget categories on the Budget page." />
+        }
+        else
+        {
+            <div class="stack">
+                @foreach (var c in cats)
+                {
+                    double spent = txs.Where(t => t.CategoryId == c.Id).Sum(t => t.Amount);
+                    double pct = c.MonthlyBudget > 0 ? spent / c.MonthlyBudget * 100 : (spent > 0 ? 101 : 0);
+                    <div>
+                        <div class="row between small">
+                            <span>@c.Name</span>
+                            <span class="muted">@Money.Fmt0(spent) / @Money.Fmt0(c.MonthlyBudget)</span>
+                        </div>
+                        <div class="mt4">
+                            <ProgressBar Pct="pct" />
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+
+    <div class="card">
+        <h2>Upcoming charges &amp; debt</h2>
+        <div class="stack">
+            @if (upcoming.Count == 0)
+            {
+                <div class="muted small">No subscription charges in the next 30 days.</div>
+            }
+            else
+            {
+                @foreach (var s in upcoming)
+                {
+                    <div class="row between small">
+                        <span>🔁 @s.Name</span>
+                        <span>@Money.Fmt(s.Cost) in @(FinanceEngine.DaysUntil(s.NextPayment)) d</span>
+                    </div>
+                }
+            }
+            @foreach (var d in debts)
+            {
+                int? m = FinanceEngine.MonthsToPayoff(d);
+                <div class="row between small">
+                    <span>🏛️ @d.Name</span>
+                    <span>@(m is null ? "never at this payment" : $"paid off in ~{m.Value} mo")</span>
+                </div>
+            }
+            @if (upcoming.Count == 0 && debts.Count == 0)
+            {
+                <div class="muted small">No subscriptions or debts tracked yet.</div>
+            }
+        </div>
+    </div>
+</div>
+
+<div class="card mt16">
+    <h2>Recent spending</h2>
+    @if (recent.Count == 0)
+    {
+        <EmptyState Icon="💸" Title="Nothing recorded yet" Hint="Capture a receipt with the camera and add your first expense on the Spending page." />
+    }
+    else
+    {
+        <div class="list">
+            @foreach (var t in recent)
+            {
+                @if (ConfirmingDelete?.Id == t.Id)
+                {
+                    <div class="confirm-row">
+                        <span>⚠️ Delete this spending record@(t.Note is null ? "" : $" (“{t.Note}”)")?</span>
+                        <button class="btn danger" @onclick="async () => await DeleteConfirmed(t)">Yes, delete</button>
+                        <button class="btn ghost" @onclick="() => ConfirmingDelete = null">Keep it</button>
+                    </div>
+                }
+                else
+                {
+                    <TransactionRow Txn="t" Delete="async txn => ConfirmingDelete = txn" />
+                }
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private AppSettings settings = new();
+    private List<Category> cats = new();
+    private List<Txn> txs = new();
+    private List<Asset> assets = new();
+    private List<Subscription> subs = new();
+    private List<Debt> debts = new();
+    private Txn? ConfirmingDelete;
+
+    protected override async Task OnInitializedAsync() => await RefreshAsync();
+
+    private async Task RefreshAsync()
+    {
+        settings = await Db.GetSettingsAsync();
+        cats = await Db.GetCategoriesAsync();
+        var first = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+        txs = await Db.GetTransactionsAsync(first, first.AddMonths(1));
+        assets = await Db.GetAssetsAsync();
+        subs = await Db.GetSubscriptionsAsync();
+        debts = await Db.GetDebtsAsync();
+    }
+
+    private async Task DeleteConfirmed(Txn t)
+    {
+        await Db.DeleteTransactionAsync(t.Id);
+        ConfirmingDelete = null;
+        await RefreshAsync();
+        StateHasChanged();
+    }
+}

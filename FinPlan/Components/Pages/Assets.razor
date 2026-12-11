@@ -1,0 +1,91 @@
+@page "/assets"
+@inject FinanceDatabase Db
+
+@{
+    double total = FinanceEngine.TotalAssets(AssetsList);
+    double monthlyInterest = FinanceEngine.MonthlyInterest(AssetsList);
+}
+
+<h1 class="page-title">Assets</h1>
+<p class="page-sub">Track savings and investments — FinPlan projects only, it never touches your money.</p>
+
+@if (AssetsList.Count > 0)
+{
+    <div class="grid-2 mb16">
+        <StatCard Label="Total tracked" Value="@Money.Fmt(total)" Sub="@($"{AssetsList.Count} assets")" Tone="tone-accent" />
+        <StatCard Label="Interest next month" Value="@Money.Fmt(monthlyInterest)" Sub="projected at each asset's annual rate" />
+    </div>
+}
+
+@if (AssetsList.Count == 0)
+{
+    <EmptyState Icon="🏦" Title="No assets tracked"
+                Hint="Add a savings account or investment to see how it would grow." />
+}
+else
+{
+    <div class="card list mb16">
+        @foreach (var a in AssetsList)
+        {
+            @if (ConfirmingDelete?.Id == a.Id)
+            {
+                <div class="confirm-row">
+                    <span>⚠️ Delete “@a.Name” from tracking?</span>
+                    <button class="btn danger" @onclick="async () => await DeleteConfirmed(a)">Yes, delete</button>
+                    <button class="btn ghost" @onclick="() => ConfirmingDelete = null">Keep it</button>
+                </div>
+            }
+            else
+            {
+                <AssetCard A="a"
+                           Edit="() => { Editing = a; ConfirmingDelete = null; }"
+                           Delete="() => { ConfirmingDelete = a; Editing = null; }" />
+            }
+        }
+    </div>
+}
+
+@if (Editing is not null)
+{
+    <AssetForm IsEdit="true" Existing="Editing"
+               Saved="d => SaveEdit(d)"
+               Cancelled="() => Editing = null" />
+}
+else
+{
+    <AssetForm IsEdit="false" Saved="d => SaveAdd(d)" />
+}
+
+@code {
+    private List<Asset> AssetsList = new();
+    private Asset? Editing;
+    private Asset? ConfirmingDelete;
+
+    protected override async Task OnInitializedAsync() => await RefreshAsync();
+
+    private async Task RefreshAsync() => AssetsList = await Db.GetAssetsAsync();
+
+    private async Task SaveAdd(AssetDraft d)
+    {
+        await Db.AddAssetAsync(d);
+        await RefreshAsync();
+        StateHasChanged();
+    }
+
+    private async Task SaveEdit(AssetDraft d)
+    {
+        if (Editing is null) return;
+        await Db.UpdateAssetAsync(Editing.Id, d);
+        Editing = null;
+        await RefreshAsync();
+        StateHasChanged();
+    }
+
+    private async Task DeleteConfirmed(Asset a)
+    {
+        await Db.DeleteAssetAsync(a.Id);
+        ConfirmingDelete = null;
+        await RefreshAsync();
+        StateHasChanged();
+    }
+}

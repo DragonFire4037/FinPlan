@@ -1,0 +1,24 @@
+@inherits LayoutComponentBase
+
+<div class="shell">
+    <nav class="topnav">
+        <a class="brand" href="">💰 <strong>FinPlan</strong></a>
+        <div class="nav-links">
+            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">Dashboard</NavLink>
+            <NavLink class="nav-link" href="budget">Budget</NavLink>
+            <NavLink class="nav-link" href="spending">Spending</NavLink>
+            <NavLink class="nav-link" href="assets">Assets</NavLink>
+            <NavLink class="nav-link" href="subscriptions">Subscriptions</NavLink>
+            <NavLink class="nav-link" href="debt">Debt</NavLink>
+            <NavLink class="nav-link" href="settings">Settings</NavLink>
+        </div>
+    </nav>
+
+    <main class="content">
+        @Body
+    </main>
+
+    <footer class="foot">
+        Local-only budget &amp; savings planner · all data stays on this device · FinPlan never moves real money
+    </footer>
+</div>

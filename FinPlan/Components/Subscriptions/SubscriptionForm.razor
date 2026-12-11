@@ -1,0 +1,79 @@
+<div class="card">
+    <h2>@(IsEdit ? "Edit subscription" : "Add subscription")</h2>
+    <div class="form-grid">
+        <div>
+            <label>Name</label>
+            <input type="text" placeholder="e.g. Streaming" value="@NameText" @onchange="OnName" />
+        </div>
+        <div>
+            <label>Cost</label>
+            <input type="number" step="0.01" min="0" placeholder="0.00" value="@CostText" @onchange="OnCost" />
+        </div>
+        <div>
+            <label>Billing cycle</label>
+            <select value="@Cycle" @onchange="OnCycle">
+                <option value="monthly">Monthly</option>
+                <option value="yearly">Yearly</option>
+            </select>
+        </div>
+        <div>
+            <label>Next charge date (optional)</label>
+            <input type="date" value="@NextText" @onchange="OnNext" />
+        </div>
+        <div>
+            <label>Status</label>
+            <select value="@(Active ? "on" : "off")" @onchange="OnActive">
+                <option value="on">Active</option>
+                <option value="off">Paused</option>
+            </select>
+        </div>
+    </div>
+    @if (Error is not null) { <div class="form-error">@Error</div> }
+    <div class="form-actions">
+        @if (IsEdit) { <button class="btn ghost" @onclick="Cancel">Cancel</button> }
+        <button class="btn primary" @onclick="Submit">@(IsEdit ? "Save changes" : "Add subscription")</button>
+    </div>
+</div>
+
+@code {
+    [Parameter] public bool IsEdit { get; set; }
+    [Parameter] public Subscription? Existing { get; set; }
+    [Parameter] public EventCallback<SubscriptionDraft> Saved { get; set; }
+    [Parameter] public EventCallback Cancelled { get; set; }
+
+    private string NameText = "";
+    private string CostText = "";
+    private string Cycle = "monthly";
+    private string NextText = "";
+    private bool Active = true;
+    private string? Error;
+
+    protected override void OnParametersSet()
+    {
+        if (Existing is null) return;
+        NameText = Existing.Name;
+        CostText = Existing.Cost.ToString("0.00");
+        Cycle = Existing.Cycle;
+        NextText = Existing.NextPayment ?? "";
+        Active = Existing.Active;
+    }
+
+    private void OnName(ChangeEventArgs e) => NameText = e.Value?.ToString() ?? "";
+    private void OnCost(ChangeEventArgs e) => CostText = e.Value?.ToString() ?? "";
+    private void OnCycle(ChangeEventArgs e) => Cycle = e.Value?.ToString() ?? "monthly";
+    private void OnNext(ChangeEventArgs e) => NextText = e.Value?.ToString() ?? "";
+    private void OnActive(ChangeEventArgs e) => Active = e.Value?.ToString() == "on";
+
+    private async Task Submit()
+    {
+        Error = null;
+        if (string.IsNullOrWhiteSpace(NameText)) { Error = "Give the subscription a name."; return; }
+        double? cost = Money.Parse(CostText);
+        if (cost is null or <= 0) { Error = "Cost must be greater than zero."; return; }
+        await Saved.InvokeAsync(new SubscriptionDraft(NameText, cost.Value, Cycle,
+            string.IsNullOrWhiteSpace(NextText) ? null : NextText, Active));
+        if (!IsEdit) { NameText = ""; CostText = ""; NextText = ""; }
+    }
+
+    private Task Cancel() => Cancelled.InvokeAsync();
+}

@@ -1,0 +1,16 @@
+<div class="card stat @(Tone ?? "")">
+    <div class="stat-label">@Label</div>
+    <div class="stat-value">@Value</div>
+    @if (!string.IsNullOrWhiteSpace(Sub))
+    {
+        <div class="stat-sub">@Sub</div>
+    }
+</div>
+
+@code {
+    [Parameter] public string Label { get; set; } = "";
+    [Parameter] public string Value { get; set; } = "";
+    [Parameter] public string? Sub { get; set; }
+    /// <summary>One of: tone-accent, tone-good, tone-bad (or null for neutral).</summary>
+    [Parameter] public string? Tone { get; set; }
+}

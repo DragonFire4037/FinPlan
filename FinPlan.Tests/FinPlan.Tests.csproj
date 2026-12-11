@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>FinPlan.Tests</RootNamespace>
+  </PropertyGroup>
+  <!-- Link FinPlan's own production source files so tests exercise the exact code that
+       ships, not a copy. (ReceiptCaptureService.cs is deliberately excluded: it depends
+       on the MAUI MediaPicker and can't compile without the maui workload; the
+       IReceiptCapture interface it implements is included.) -->
+  <ItemGroup>
+    <Compile Include="../FinPlan/Models/MoneyModels.cs" Link="App/Models/MoneyModels.cs" />
+    <Compile Include="../FinPlan/Services/FinanceEngine.cs" Link="App/Services/FinanceEngine.cs" />
+    <Compile Include="../FinPlan/Services/Money.cs" Link="App/Services/Money.cs" />
+    <Compile Include="../FinPlan/Services/FinanceDatabase.cs" Link="App/Services/FinanceDatabase.cs" />
+    <Compile Include="../FinPlan/Services/IReceiptCapture.cs" Link="App/Services/IReceiptCapture.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.13.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

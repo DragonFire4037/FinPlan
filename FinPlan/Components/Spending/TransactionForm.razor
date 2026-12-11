@@ -1,0 +1,125 @@
+@inject IReceiptCapture Capture
+@{
+    string camLabel = Capture.CanCapture ? "📷 Take photo" : (Capture.CanPickFromGallery ? "🖼️ Pick photo" : "📷 Add receipt");
+}
+<div class="card">
+    <h2>Record spending</h2>
+    <div class="form-grid">
+        <div>
+            <label>Amount</label>
+            <input type="number" step="0.01" min="0" placeholder="0.00" value="@AmountText"
+                   @onchange="OnAmount" />
+        </div>
+        <div>
+            <label>Date</label>
+            <input type="date" value="@DateText" @onchange="OnDate" max="@(DateTime.Today.ToString("yyyy-MM-dd"))" />
+        </div>
+        <div>
+            <label>Category</label>
+            <select value="@SelectedCat" @onchange="OnCat">
+                <option value="">— none —</option>
+                @foreach (var c in Categories)
+                {
+                    <option value="@c.Id">@c.Name</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label>Note (optional)</label>
+            <input type="text" placeholder="e.g. Groceries" value="@NoteText" @onchange="OnNote" />
+        </div>
+    </div>
+
+    <div class="row wrap receipt-row">
+        <button class="btn" @onclick="AddReceipt" disabled="@Capturing">@camLabel</button>
+        @if (ReceiptPreview is not null)
+        {
+            <img class="receipt-thumb" src="@ReceiptPreview" alt="Receipt preview" @onclick="() => PreviewOpen = true" />
+            <button class="btn ghost" @onclick="RemoveReceipt">Remove</button>
+        }
+        <span class="small muted">Receipts are stored on this device only.</span>
+    </div>
+
+    @if (Error is not null)
+    {
+        <div class="form-error">@Error</div>
+    }
+
+    <div class="form-actions">
+        <button class="btn primary" @onclick="Submit" disabled="@Capturing">Save spending</button>
+    </div>
+</div>
+
+@if (PreviewOpen)
+{
+    <div class="preview-overlay" @onclick="() => PreviewOpen = false">
+        <img src="@ReceiptPreview" alt="Receipt" @onclick:stopPropagation="true" />
+    </div>
+}
+
+@code {
+    [Parameter] public List<Category> Categories { get; set; } = new();
+    [Parameter] public EventCallback<TxnDraft> Saved { get; set; }
+
+    private string AmountText = "";
+    private string NoteText = "";
+    private string DateText = DateTime.Today.ToString("yyyy-MM-dd");
+    private string SelectedCat = "";
+    private byte[]? Receipt;
+    private string? ReceiptPreview;
+    private bool Capturing;
+    private bool PreviewOpen;
+    private string? Error;
+
+    private void OnAmount(ChangeEventArgs e) => AmountText = e.Value?.ToString() ?? "";
+    private void OnNote(ChangeEventArgs e) => NoteText = e.Value?.ToString() ?? "";
+    private void OnDate(ChangeEventArgs e) => DateText = e.Value?.ToString() ?? DateTime.Today.ToString("yyyy-MM-dd");
+    private void OnCat(ChangeEventArgs e) => SelectedCat = e.Value?.ToString() ?? "";
+
+    private async Task AddReceipt()
+    {
+        if (Capturing) return;
+        Capturing = true;
+        Error = null;
+        try
+        {
+            byte[]? bytes = Capture.CanCapture
+                ? await Capture.CaptureAsync()
+                : await Capture.PickAsync();
+            if (bytes is { Length: > 0 })
+            {
+                Receipt = bytes;
+                ReceiptPreview = $"data:image/jpeg;base64,{Convert.ToBase64String(bytes)}";
+            }
+        }
+        finally
+        {
+            Capturing = false;
+        }
+    }
+
+    private void RemoveReceipt()
+    {
+        Receipt = null;
+        ReceiptPreview = null;
+        PreviewOpen = false;
+    }
+
+    private async Task Submit()
+    {
+        Error = null;
+        double? amount = Money.Parse(AmountText);
+        if (amount is null or <= 0)
+        {
+            Error = "Enter an amount greater than zero.";
+            return;
+        }
+        DateTime date = DateTime.TryParse(DateText, out var d) ? d : DateTime.Today;
+        int? cat = int.TryParse(SelectedCat, out int cid) ? cid : null;
+        await Saved.InvokeAsync(new TxnDraft(amount.Value, NoteText.Trim(), cat, date, Receipt));
+        // reset the form (keep the date and category for fast re-entry)
+        AmountText = "";
+        NoteText = "";
+        RemoveReceipt();
+    }
+}

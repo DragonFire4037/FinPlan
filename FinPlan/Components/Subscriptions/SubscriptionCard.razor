@@ -1,0 +1,37 @@
+@{
+    double monthly = FinanceEngine.MonthlyCost(S);
+    int? days = FinanceEngine.DaysUntil(S.NextPayment);
+}
+<div class="row item @(S.Active ? "" : "dim")">
+    <div class="avatar">🔁</div>
+    <div class="grow">
+        <div class="row between wrap">
+            <strong>@S.Name</strong>
+            <span class="money">@Money.Fmt(S.Cost)<span class="muted small">/@(S.Cycle == "yearly" ? "yr" : "mo")</span></span>
+        </div>
+        <div class="small muted">
+            ≈ @Money.Fmt(monthly)/month
+            @if (days is not null)
+            {
+                <span> · next charge in @days d</span>
+            }
+            else if (S.Active)
+            {
+                <span> · date unknown</span>
+            }
+        </div>
+        <div class="mt4">
+            <span class="badge @(S.Active ? "on" : "off")">@(S.Active ? "Active" : "Paused")</span>
+        </div>
+    </div>
+    <button class="btn ghost" @onclick="Edit" title="Edit">✏️</button>
+    <button class="btn ghost" @onclick="Toggle" title="@(S.Active ? "Pause" : "Resume")">@(S.Active ? "⏸️" : "▶️")</button>
+    <button class="btn ghost" @onclick="Delete" title="Delete">🗑️</button>
+</div>
+
+@code {
+    [Parameter] public Subscription S { get; set; } = default!;
+    [Parameter] public EventCallback Edit { get; set; }
+    [Parameter] public EventCallback Toggle { get; set; }
+    [Parameter] public EventCallback Delete { get; set; }
+}

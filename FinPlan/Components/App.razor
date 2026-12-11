@@ -1,0 +1,13 @@
+@inject FinanceDatabase Db
+<Routes @key="_dbReady" />
+
+@code {
+    private int _dbReady;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Ensure the local SQLite database exists before any page renders.
+        await Db.InitAsync();
+        _dbReady++;
+    }
+}

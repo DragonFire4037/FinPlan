@@ -1,0 +1,31 @@
+@{
+    double monthly = FinanceEngine.MonthlyInterest(A);
+    double projected = FinanceEngine.ProjectBalance(A, 12);
+    double gain = projected - A.Balance;
+}
+<div class="row item">
+    <div class="avatar">@(A.Kind == "investment" ? "📈" : "🏦")</div>
+    <div class="grow">
+        <div class="row between wrap">
+            <strong>@A.Name</strong>
+            <span class="money">@Money.Fmt(A.Balance)</span>
+        </div>
+        <div class="small muted">
+            @(A.Kind == "investment" ? "Investment" : "Savings")
+            · @A.AnnualRatePct.ToString("0.##")% annual
+            @if (A.MonthlyContribution > 0) { <span> · +@Money.Fmt0(A.MonthlyContribution)/mo</span> }
+        </div>
+        <div class="small mt4">
+            <span class="badge on">≈ @Money.Fmt(monthly) interest next month</span>
+            <span class="badge">→ @Money.Fmt0(projected) in 12 mo (+@Money.Fmt0(gain))</span>
+        </div>
+    </div>
+    <button class="btn ghost" @onclick="Edit" title="Edit">✏️</button>
+    <button class="btn ghost" @onclick="Delete" title="Delete">🗑️</button>
+</div>
+
+@code {
+    [Parameter] public Asset A { get; set; } = default!;
+    [Parameter] public EventCallback Edit { get; set; }
+    [Parameter] public EventCallback Delete { get; set; }
+}

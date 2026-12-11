@@ -1,0 +1,45 @@
+@inject FinanceDatabase Db
+@{
+    string? preview = BuildPreview();
+}
+<div class="row item">
+    @if (preview is not null)
+    {
+        <img class="receipt-thumb" src="@preview" alt="Receipt" @onclick="() => Show = true" />
+    }
+    else
+    {
+        <div class="avatar">💸</div>
+    }
+    <div class="grow">
+        <div class="row between wrap">
+            <strong>@(Txn.Note ?? Txn.CategoryName ?? "Spending")</strong>
+            <span class="money">@Money.Fmt(Txn.Amount)</span>
+        </div>
+        <div class="small muted">
+            @(Txn.TxDate.ToString("MMM d")) @if (Txn.CategoryName is not null) { <span> · @Txn.CategoryName</span> }
+        </div>
+    </div>
+    <button class="btn ghost" @onclick="() => Delete.InvokeAsync(Txn)" title="Delete">🗑️</button>
+</div>
+
+@if (Show && preview is not null)
+{
+    <div class="preview-overlay" @onclick="() => Show = false">
+        <img src="@preview" alt="Receipt" @onclick:stopPropagation="true" />
+    </div>
+}
+
+@code {
+    [Parameter] public Txn Txn { get; set; } = default!;
+    [Parameter] public EventCallback<Txn> Delete { get; set; }
+
+    private bool Show;
+
+    private string? BuildPreview()
+    {
+        string? path = Db.ReceiptPath(Txn.ReceiptFile);
+        if (path is null) return null;
+        return $"data:image/jpeg;base64,{Convert.ToBase64String(File.ReadAllBytes(path))}";
+    }
+}

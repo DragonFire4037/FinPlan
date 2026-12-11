@@ -1,0 +1,47 @@
+@{
+    int? months = FinanceEngine.MonthsToPayoff(D);
+    DateTime? payoff = FinanceEngine.PayoffDate(D);
+    double? interest = FinanceEngine.TotalInterest(D);
+}
+<div class="row item">
+    <div class="avatar">🏛️</div>
+    <div class="grow">
+        <div class="row between wrap">
+            <strong>@D.Name</strong>
+            <span class="money">@Money.Fmt(D.Balance)</span>
+        </div>
+        <div class="small muted">
+            @D.AnnualRatePct.ToString("0.##")% annual · @Money.Fmt(D.MonthlyPayment)/mo payment
+        </div>
+        <div class="mt4 wrap">
+            @if (months == 0)
+            {
+                <span class="badge on">Paid off 🎉</span>
+            }
+            else if (months is not null)
+            {
+                <span class="badge on">~@months months to payoff</span>
+                @if (payoff is not null)
+                {
+                    <span class="badge">by @payoff.Value.ToString("MMM yyyy")</span>
+                }
+                @if (interest is not null)
+                {
+                    <span class="badge">≈ @Money.Fmt0(interest.Value) total interest</span>
+                }
+            }
+            else
+            {
+                <span class="badge bad">Payment doesn't cover interest — it will never be paid off</span>
+            }
+        </div>
+    </div>
+    <button class="btn ghost" @onclick="() => Edit.InvokeAsync(D)" title="Edit">✏️</button>
+    <button class="btn ghost" @onclick="() => Delete.InvokeAsync(D)" title="Delete">🗑️</button>
+</div>
+
+@code {
+    [Parameter] public Debt D { get; set; } = default!;
+    [Parameter] public EventCallback<Debt> Edit { get; set; }
+    [Parameter] public EventCallback<Debt> Delete { get; set; }
+}

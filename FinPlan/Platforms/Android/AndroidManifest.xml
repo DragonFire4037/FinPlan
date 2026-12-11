@@ -1,0 +1,22 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Device capability: receipt photos via the camera -->
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+
+    <!-- Android 11+ (API 30+) package visibility.
+         MediaPicker.CapturePhotoAsync launches the system camera app via an
+         ACTION_IMAGE_CAPTURE Intent, but first calls ResolveActivity(), which on
+         API 30+ only returns handlers the caller has declared visibility for.
+         Without this <queries> entry the camera app (com.android.camera2) is
+         invisible to FinPlan, IsIntentSupported() is false, MAUI throws
+         FeatureNotSupportedException, and the device log shows the camera app
+         blocked. This is required — declaring android.permission.CAMERA alone
+         does NOT grant intent-resolution visibility. -->
+    <queries>
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
+    </queries>
+</manifest>

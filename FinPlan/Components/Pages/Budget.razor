@@ -1,0 +1,103 @@
+@page "/budget"
+@inject FinanceDatabase Db
+
+@{
+    Dictionary<int, double> SpentByCat = MonthTxn
+        .Where(t => t.CategoryId is int id)
+        .GroupBy(t => t.CategoryId!.Value)
+        .ToDictionary(g => g.Key, g => g.Sum(t => t.Amount));
+    double totalBudget = Cats.Sum(c => c.MonthlyBudget);
+    double totalSpent = MonthTxn.Where(t => t.CategoryId is not null).Sum(t => t.Amount);
+}
+
+<h1 class="page-title">Budget</h1>
+<p class="page-sub">Monthly budgets per category and what you've spent so far — @DateTime.Today.ToString("MMMM yyyy")</p>
+
+@if (Cats.Count > 0)
+{
+    <div class="grid-2 mb16">
+        <StatCard Label="Budgeted" Value="@Money.Fmt0(totalBudget)" Sub="@($"{Cats.Count} categories")" Tone="tone-accent" />
+        <StatCard Label="Spent (budgeted)" Value="@Money.Fmt0(totalSpent)"
+                  Sub="@(totalBudget > 0 ? $"{(totalSpent / totalBudget * 100).ToString("0")}% of budget" : "no budget set")"
+                  Tone="@(totalBudget > 0 && totalSpent > totalBudget ? "tone-bad" : "tone-good")" />
+    </div>
+}
+
+@if (Cats.Count == 0)
+{
+    <EmptyState Icon="🏷️" Title="No budget categories yet"
+                Hint="Add your first category with a monthly budget below — e.g. Groceries at $500." />
+}
+else
+{
+    <div class="card list mb16">
+        @foreach (var c in Cats)
+        {
+            @if (ConfirmingDelete?.Id == c.Id)
+            {
+                <div class="confirm-row">
+                    <span>⚠️ Delete “@c.Name”? Its spending records stay, they just lose the category.</span>
+                    <button class="btn danger" @onclick="async () => await DeleteConfirmed(c)">Yes, delete</button>
+                    <button class="btn ghost" @onclick="() => ConfirmingDelete = null">Keep it</button>
+                </div>
+            }
+            else
+            {
+                <CategoryCard Cat="c" Spent="SpentByCat.GetValueOrDefault(c.Id)"
+                              Edit="() => { EditingCat = c; ConfirmingDelete = null; }"
+                              Delete="() => { ConfirmingDelete = c; EditingCat = null; }" />
+            }
+        }
+    </div>
+}
+
+@if (EditingCat is not null)
+{
+    <CategoryForm IsEdit="true" Existing="EditingCat"
+                  Saved="d => SaveEdit(d)"
+                  Cancelled="() => EditingCat = null" />
+}
+else
+{
+    <CategoryForm IsEdit="false" Saved="d => SaveAdd(d)" />
+}
+
+@code {
+    private List<Category> Cats = new();
+    private List<Txn> MonthTxn = new();
+    private Category? EditingCat;
+    private Category? ConfirmingDelete;
+
+    protected override async Task OnInitializedAsync() => await RefreshAsync();
+
+    private async Task RefreshAsync()
+    {
+        Cats = await Db.GetCategoriesAsync();
+        var first = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+        MonthTxn = await Db.GetTransactionsAsync(first, first.AddMonths(1));
+    }
+
+    private async Task SaveAdd((string Name, double Budget) d)
+    {
+        await Db.AddCategoryAsync(d.Name, d.Budget);
+        await RefreshAsync();
+        StateHasChanged();
+    }
+
+    private async Task SaveEdit((string Name, double Budget) d)
+    {
+        if (EditingCat is null) return;
+        await Db.UpdateCategoryAsync(EditingCat.Id, d.Name, d.Budget);
+        EditingCat = null;
+        await RefreshAsync();
+        StateHasChanged();
+    }
+
+    private async Task DeleteConfirmed(Category cat)
+    {
+        await Db.DeleteCategoryAsync(cat.Id);
+        ConfirmingDelete = null;
+        await RefreshAsync();
+        StateHasChanged();
+    }
+}

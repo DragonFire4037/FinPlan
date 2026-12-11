@@ -1,0 +1,14 @@
+<div class="card empty">
+    <div class="empty-icon">@Icon</div>
+    <div class="empty-title">@Title</div>
+    @if (!string.IsNullOrWhiteSpace(Hint))
+    {
+        <div class="empty-hint">@Hint</div>
+    }
+</div>
+
+@code {
+    [Parameter] public string Icon { get; set; } = "🗂️";
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public string? Hint { get; set; }
+}
